@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Busca semântica, RAG e agentes de pesquisa</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
+<style>
+  /*
+   * Design system: "Field Notes · 02"
+   * Continuação do cheat sheet anterior. Mesma paleta e tipografia.
+   */
+  :root {
+    --paper: #f4efe6;
+    --paper-deep: #ebe4d5;
+    --paper-soft: #faf6ee;
+    --ink: #1a1614;
+    --ink-soft: #4a423b;
+    --ink-faint: #7a6e62;
+    --rule: rgba(26, 22, 20, 0.14);
+    --rule-soft: rgba(26, 22, 20, 0.08);
+    --accent: #a0410f;
+    --accent-soft: #f3d9c6;
+    --accent-deep: #5c2408;
+    --muted-green: #3f5c2e;
+    --muted-green-soft: #dde6c8;
+    --muted-gray: #6b6158;
+    --muted-gray-soft: #dcd5c8;
+    --muted-blue: #2e4a5c;
+    --muted-blue-soft: #cfdde6;
+
+    --serif: "IBM Plex Serif", "Iowan Old Style", "Palatino", Georgia, serif;
+    --sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    font-family: var(--serif);
+    font-size: 16px;
+    line-height: 1.65;
+    color: var(--ink);
+    background: var(--paper);
+    background-image:
+      radial-gradient(circle at 20% 10%, rgba(160, 65, 15, 0.025), transparent 50%),
+      radial-gradient(circle at 80% 80%, rgba(63, 92, 46, 0.02), transparent 50%);
+    -webkit-font-smoothing: antialiased;
+  }
+  ::selection { background: var(--accent-soft); color: var(--accent-deep); }
+
+  .page { max-width: 820px; margin: 0 auto; padding: 4rem 1.75rem 5rem; }
+
+  /* Masthead */
+  .masthead { border-bottom: 1px solid var(--ink); padding-bottom: 1.75rem; margin-bottom: 2.5rem; }
+  .masthead-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.5rem; }
+  .chapter-tag { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); }
+  .lang-toggle { display: inline-flex; border: 1px solid var(--ink); font-family: var(--mono); }
+  .lang-btn { background: transparent; border: none; padding: 5px 11px; font-family: var(--mono); font-size: 11px; letter-spacing: 0.08em; color: var(--ink); cursor: pointer; transition: all 120ms ease; }
+  .lang-btn + .lang-btn { border-left: 1px solid var(--ink); }
+  .lang-btn:hover { background: var(--paper-deep); }
+  .lang-btn.active { background: var(--ink); color: var(--paper); }
+  h1 { font-family: var(--serif); font-size: 40px; font-weight: 500; line-height: 1.1; letter-spacing: -0.015em; margin: 0 0 0.75rem; color: var(--ink); }
+  .lede { font-family: var(--serif); font-style: italic; font-size: 18px; color: var(--ink-soft); max-width: 56ch; margin: 0; line-height: 1.5; }
+
+  /* Sections */
+  .section { margin-bottom: 3.5rem; }
+  .section-head { display: flex; align-items: baseline; gap: 0.9rem; margin-bottom: 0.5rem; padding-top: 0.5rem; }
+  .section-num { font-family: var(--mono); font-size: 13px; color: var(--accent); letter-spacing: 0.05em; }
+  .section-title { font-family: var(--serif); font-size: 22px; font-weight: 500; margin: 0; color: var(--ink); letter-spacing: -0.01em; }
+  .section-lede { font-family: var(--serif); font-size: 15px; color: var(--ink-soft); max-width: 62ch; margin: 0 0 1.75rem; }
+
+  /* Evolution spectrum at top */
+  .evolution { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; border: 1px solid var(--ink); margin-bottom: 1.5rem; }
+  .evo-cell { padding: 1rem 1.1rem; border-right: 1px solid var(--rule); background: var(--paper-soft); }
+  .evo-cell:last-child { border-right: none; }
+  .evo-cell.semantic { background: var(--muted-gray-soft); }
+  .evo-cell.rag { background: var(--accent-soft); }
+  .evo-cell.agentic { background: var(--muted-green-soft); }
+  .evo-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; margin-bottom: 0.4rem; }
+  .evo-cell.semantic .evo-label { color: var(--muted-gray); }
+  .evo-cell.rag .evo-label { color: var(--accent-deep); }
+  .evo-cell.agentic .evo-label { color: var(--muted-green); }
+  .evo-name { font-family: var(--serif); font-size: 17px; font-weight: 500; color: var(--ink); margin-bottom: 0.3rem; line-height: 1.2; }
+  .evo-tagline { font-family: var(--serif); font-style: italic; font-size: 13px; color: var(--ink-soft); line-height: 1.45; }
+  @media (max-width: 620px) {
+    .evolution { grid-template-columns: 1fr; }
+    .evo-cell { border-right: none; border-bottom: 1px solid var(--rule); }
+    .evo-cell:last-child { border-bottom: none; }
+  }
+
+  /* Running example callout */
+  .running-example { background: var(--paper-soft); border-left: 3px solid var(--muted-blue); padding: 0.8rem 1.1rem; margin-bottom: 2rem; }
+  .running-example-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-blue); margin-bottom: 0.4rem; }
+  .running-example p { font-family: var(--serif); font-size: 14px; line-height: 1.55; color: var(--ink); margin: 0; }
+  .running-example em { color: var(--accent); font-style: italic; }
+
+  /* Technique block (one per of the 3 big sections) */
+  .tech-block { border: 1px solid var(--ink); background: var(--paper-soft); margin-bottom: 2rem; }
+  .tech-header { padding: 1.25rem 1.5rem; border-bottom: 1px solid var(--ink); display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; flex-wrap: wrap; }
+  .tech-id { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; color: var(--accent); text-transform: uppercase; }
+  .tech-name { font-family: var(--serif); font-size: 24px; font-weight: 500; margin: 0.2rem 0 0; letter-spacing: -0.01em; }
+  .tech-verdict { font-family: var(--mono); font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; padding: 4px 9px; border: 1px solid currentColor; }
+  .tech-verdict.good { color: var(--muted-green); }
+  .tech-verdict.caution { color: var(--accent); }
+  .tech-verdict.frontier { color: var(--muted-blue); }
+
+  .tech-body { padding: 1.5rem; }
+  .tech-intro { font-family: var(--serif); font-size: 15px; line-height: 1.6; color: var(--ink); margin: 0 0 1.5rem; max-width: 64ch; }
+  .tech-intro em { color: var(--accent); font-style: italic; }
+
+  /* Sub-section inside tech block */
+  .subsec { margin-bottom: 1.75rem; }
+  .subsec:last-child { margin-bottom: 0; }
+  .subsec-head { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); margin-bottom: 0.5rem; }
+  .subsec-title { font-family: var(--serif); font-size: 17px; font-weight: 500; margin: 0 0 0.4rem; color: var(--ink); letter-spacing: -0.005em; }
+  .subsec-text { font-family: var(--serif); font-size: 14px; line-height: 1.6; color: var(--ink-soft); margin: 0 0 0.8rem; max-width: 62ch; }
+
+  /* Grid of two cards */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1px; background: var(--rule); border: 1px solid var(--rule); margin-bottom: 1rem; }
+  @media (max-width: 620px) { .grid-2 { grid-template-columns: 1fr; } }
+  .card { background: var(--paper-soft); padding: 1rem 1.2rem; }
+  .card h4 { font-family: var(--mono); font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); margin: 0 0 0.7rem; }
+  .card ul { margin: 0; padding: 0; list-style: none; }
+  .card li { position: relative; padding-left: 1rem; font-family: var(--serif); font-size: 14px; line-height: 1.55; margin-bottom: 0.5rem; color: var(--ink); }
+  .card li:last-child { margin-bottom: 0; }
+  .card li::before { content: "▸"; position: absolute; left: 0; top: 0; color: var(--accent); font-size: 11px; }
+
+  /* Corner case callouts */
+  .corner { border-left: 3px solid var(--accent); background: var(--paper); padding: 0.8rem 1rem; font-family: var(--serif); font-size: 13px; line-height: 1.6; color: var(--ink); margin-top: 0.5rem; }
+  .corner strong { font-family: var(--sans); font-weight: 600; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent-deep); display: block; margin-bottom: 0.3rem; }
+
+  /* Demo wrapper inside subsec */
+  .demo { margin-top: 1rem; padding: 1.1rem 1.25rem; background: var(--paper); border: 1px solid var(--rule); border-left: 3px solid var(--muted-green); }
+  .demo-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-green); margin-bottom: 0.5rem; }
+  .demo-explainer { font-family: var(--serif); font-size: 13px; line-height: 1.55; color: var(--ink-soft); margin: 0 0 1rem; max-width: 62ch; }
+  .demo-controls { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+  .demo-btn {
+    font-family: var(--mono); font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase;
+    background: var(--ink); color: var(--paper); border: 1px solid var(--ink);
+    padding: 0.45rem 0.85rem; cursor: pointer; transition: background 120ms ease;
+  }
+  .demo-btn:hover { background: var(--accent-deep); border-color: var(--accent-deep); }
+  .demo-btn.ghost { background: transparent; color: var(--ink); }
+  .demo-btn.ghost:hover { background: var(--paper-deep); color: var(--ink); border-color: var(--ink); }
+  .demo-btn.active { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .demo-footnote { font-family: var(--serif); font-style: italic; font-size: 12px; color: var(--ink-faint); margin-top: 0.6rem; margin-bottom: 0; }
+
+  .demo-box { background: var(--paper-soft); border: 1px solid var(--rule); padding: 0.7rem 0.9rem; font-family: var(--mono); font-size: 12px; line-height: 1.55; color: var(--ink); white-space: pre-wrap; word-break: break-word; }
+  .demo-row-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-faint); margin-bottom: 0.3rem; }
+
+  /* ===== Demo 1: Chunking slider ===== */
+  .chunk-slider-wrap { display: flex; gap: 1rem; align-items: center; margin-bottom: 0.9rem; flex-wrap: wrap; }
+  .chunk-slider-wrap label { font-family: var(--mono); font-size: 11px; color: var(--ink); }
+  .chunk-slider { flex: 1; min-width: 180px; accent-color: var(--accent); }
+  .chunk-value { font-family: var(--mono); font-size: 11px; color: var(--accent); min-width: 70px; text-align: right; }
+  .chunk-display { font-family: var(--mono); font-size: 11px; line-height: 1.9; background: var(--paper-soft); border: 1px solid var(--rule); padding: 0.6rem 0.8rem; min-height: 120px; }
+  .chunk-piece { display: inline; padding: 1px 4px; margin: 0 1px; border-radius: 2px; }
+  .chunk-p-0 { background: #f3d9c6; }
+  .chunk-p-1 { background: #dde6c8; }
+  .chunk-p-2 { background: #cfdde6; }
+  .chunk-p-3 { background: #f0dcc4; }
+  .chunk-p-4 { background: #d9d4e8; }
+  .chunk-p-5 { background: #e8d9d4; }
+  .chunk-p-6 { background: #d4dde8; }
+  .chunk-p-7 { background: #d9e8d4; }
+  .chunk-stats { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0.6rem; margin-top: 0.8rem; }
+  .chunk-stat { background: var(--paper-soft); border: 1px solid var(--rule); padding: 0.5rem 0.7rem; }
+  .chunk-stat-label { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--ink-faint); margin-bottom: 0.2rem; }
+  .chunk-stat-val { font-family: var(--mono); font-size: 14px; color: var(--ink); font-variant-numeric: tabular-nums; }
+
+  /* ===== Demo 2: Query transformations ===== */
+  .qt-input { width: 100%; padding: 0.6rem 0.8rem; font-family: var(--mono); font-size: 12px; background: var(--paper-soft); border: 1px solid var(--rule); color: var(--ink); margin-bottom: 0.8rem; }
+  .qt-input:focus { outline: none; border-color: var(--accent); }
+  .qt-output { display: grid; gap: 0.7rem; }
+  .qt-item { background: var(--paper-soft); border: 1px solid var(--rule); padding: 0.7rem 0.9rem; border-left: 3px solid var(--muted-blue); }
+  .qt-item-label { font-family: var(--mono); font-size: 9px; text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted-blue); margin-bottom: 0.3rem; }
+  .qt-item-list { font-family: var(--mono); font-size: 12px; line-height: 1.7; color: var(--ink); margin: 0; padding: 0; list-style: none; }
+  .qt-item-list li { padding: 2px 0; }
+  .qt-item-list li::before { content: "· "; color: var(--ink-faint); }
+
+  /* ===== Demo 3: RAG pipeline walkthrough ===== */
+  .rag-steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0; border: 1px solid var(--ink); margin-bottom: 0.9rem; }
+  .rag-step { padding: 0.7rem 0.6rem; border-right: 1px solid var(--rule); background: var(--paper-soft); text-align: center; cursor: pointer; transition: background 160ms ease; }
+  .rag-step:last-child { border-right: none; }
+  .rag-step:hover { background: var(--paper-deep); }
+  .rag-step.active { background: var(--accent-soft); }
+  .rag-step-num { font-family: var(--mono); font-size: 9px; letter-spacing: 0.1em; color: var(--ink-faint); margin-bottom: 0.2rem; }
+  .rag-step.active .rag-step-num { color: var(--accent-deep); }
+  .rag-step-name { font-family: var(--serif); font-size: 12px; font-weight: 500; color: var(--ink); line-height: 1.2; }
+  @media (max-width: 620px) { .rag-steps { grid-template-columns: repeat(2, 1fr); } .rag-step { border-bottom: 1px solid var(--rule); } }
+  .rag-display { background: var(--paper-soft); border: 1px solid var(--rule); padding: 0.9rem 1rem; min-height: 160px; }
+  .rag-display-label { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent-deep); margin-bottom: 0.5rem; }
+  .rag-display-content { font-family: var(--mono); font-size: 11px; line-height: 1.6; color: var(--ink); white-space: pre-wrap; }
+
+  /* ===== Demo 4: ReAct loop ===== */
+  .react-turns { display: grid; gap: 0.6rem; margin-bottom: 0.8rem; }
+  .react-turn { background: var(--paper-soft); border: 1px solid var(--rule); padding: 0.7rem 0.9rem; opacity: 0; transform: translateX(-8px); transition: opacity 400ms ease, transform 400ms ease; }
+  .react-turn.visible { opacity: 1; transform: translateX(0); }
+  .react-turn-header { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 0.4rem; }
+  .react-turn-num { font-family: var(--mono); font-size: 10px; color: var(--ink-faint); letter-spacing: 0.1em; }
+  .react-turn-status { font-family: var(--mono); font-size: 9px; letter-spacing: 0.12em; text-transform: uppercase; }
+  .react-turn-status.thought { color: var(--muted-blue); }
+  .react-turn-status.action { color: var(--accent); }
+  .react-turn-status.observation { color: var(--muted-green); }
+  .react-turn-status.answer { color: var(--muted-green); }
+  .react-line { font-family: var(--mono); font-size: 11px; line-height: 1.55; color: var(--ink); margin: 0.25rem 0; }
+  .react-line .lbl { display: inline-block; min-width: 95px; color: var(--ink-faint); }
+  .react-line.thought .lbl { color: var(--muted-blue); }
+  .react-line.action .lbl { color: var(--accent); }
+  .react-line.observation .lbl { color: var(--muted-green); }
+
+  /* ===== Demo 5: Decomposition tree ===== */
+  .tree { font-family: var(--mono); font-size: 12px; line-height: 1.8; color: var(--ink); background: var(--paper-soft); border: 1px solid var(--rule); padding: 1rem 1.2rem; }
+  .tree .root { color: var(--accent); font-weight: 500; margin-bottom: 0.4rem; }
+  .tree .branch { padding-left: 1.5rem; border-left: 1px dashed var(--rule); margin-left: 0.5rem; padding-top: 0.2rem; padding-bottom: 0.2rem; opacity: 0; transform: translateY(-4px); transition: opacity 300ms ease, transform 300ms ease; }
+  .tree .branch.visible { opacity: 1; transform: translateY(0); }
+  .tree .sub { color: var(--muted-blue); display: block; }
+  .tree .tool { color: var(--muted-green); padding-left: 1.2rem; display: block; font-size: 11px; }
+  .tree .tool::before { content: "↳ "; color: var(--ink-faint); }
+  .tree .result { padding-left: 1.2rem; display: block; font-size: 11px; color: var(--ink-faint); font-style: italic; }
+
+  /* ===== Demo 6: Decision matrix ===== */
+  .matrix-quiz { background: var(--paper-soft); border: 1px solid var(--rule); padding: 1.1rem 1.3rem; }
+  .matrix-q { margin-bottom: 1.1rem; }
+  .matrix-q:last-of-type { margin-bottom: 1.3rem; }
+  .matrix-q-label { font-family: var(--serif); font-size: 14px; color: var(--ink); margin-bottom: 0.5rem; font-weight: 500; }
+  .matrix-options { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+  .matrix-opt { font-family: var(--mono); font-size: 11px; padding: 0.4rem 0.75rem; border: 1px solid var(--rule); background: var(--paper); cursor: pointer; color: var(--ink-soft); transition: all 120ms ease; }
+  .matrix-opt:hover { border-color: var(--ink); color: var(--ink); }
+  .matrix-opt.selected { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  .matrix-result { background: var(--accent-soft); border: 1px solid var(--accent); padding: 0.9rem 1.1rem; margin-top: 1rem; display: none; }
+  .matrix-result.visible { display: block; animation: fadeIn 260ms ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+  .matrix-verdict { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent-deep); margin-bottom: 0.35rem; }
+  .matrix-tech { font-family: var(--serif); font-size: 17px; font-weight: 500; color: var(--ink); margin-bottom: 0.4rem; }
+  .matrix-rationale { font-family: var(--serif); font-size: 13px; line-height: 1.55; color: var(--ink-soft); margin: 0; }
+
+  /* Tools strip */
+  .tools-strip { font-family: var(--mono); font-size: 11px; color: var(--accent-deep); background: var(--accent-soft); padding: 0.6rem 0.9rem; margin-top: 1rem; line-height: 1.6; }
+  .tools-strip-label { display: inline-block; font-size: 9px; letter-spacing: 0.14em; text-transform: uppercase; margin-right: 0.5rem; opacity: 0.75; }
+
+  /* Failure modes */
+  .failures { background: var(--muted-gray-soft); border-left: 3px solid var(--muted-gray); padding: 0.8rem 1rem; margin-top: 1rem; }
+  .failures-label { font-family: var(--mono); font-size: 10px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted-gray); margin-bottom: 0.4rem; }
+  .failures ul { margin: 0; padding-left: 1rem; font-family: var(--serif); font-size: 13px; color: var(--ink); line-height: 1.55; }
+  .failures li { margin-bottom: 0.3rem; }
+  .failures li:last-child { margin-bottom: 0; }
+
+  /* Pullquote / closer */
+  .pullquote { border-left: 3px solid var(--ink); padding: 0.25rem 0 0.25rem 1.25rem; margin: 0 0 2rem; }
+  .pullquote p { font-family: var(--serif); font-size: 16px; line-height: 1.65; color: var(--ink); margin: 0 0 1rem; max-width: 64ch; }
+  .pullquote p:last-child { margin-bottom: 0; }
+  .pullquote em { font-style: italic; color: var(--accent); }
+
+  /* Colophon */
+  .colophon { margin-top: 4rem; padding-top: 1.5rem; border-top: 1px solid var(--ink); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: 0.14em; color: var(--ink-faint); text-align: center; }
+
+  code { font-family: var(--mono); font-size: 0.85em; background: var(--paper-deep); padding: 1px 5px; color: var(--accent-deep); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <header class="masthead">
+    <div class="masthead-row">
+      <div class="chapter-tag" data-i18n="chapter">Notas de campo · 02</div>
+      <div class="lang-toggle" role="group" aria-label="Idioma">
+        <button class="lang-btn" data-lang="en">EN</button>
+        <button class="lang-btn active" data-lang="pt">PT</button>
+      </div>
+    </div>
+    <h1 data-i18n="title">Busca semântica, RAG e agentes de pesquisa</h1>
+    <p class="lede" data-i18n="lede">Três formas de conectar LLMs a dados reais. Cada uma resolve uma fraqueza da anterior e introduz uma nova. Quando usar qual, e por quê.</p>
+  </header>
+
+  <!-- ========== SECTION I: Evolution at a glance ========== -->
+  <section class="section">
+    <div class="section-head">
+      <span class="section-num">I.</span>
+      <h2 class="section-title" data-i18n="evo_title">Três degraus na mesma escada</h2>
+    </div>
+    <p class="section-lede" data-i18n="evo_lede">O que muda entre os três não é o modelo de embedding nem o banco vetorial. O que muda é <em>quem toma as decisões</em> sobre o que buscar, quando buscar de novo, e quando parar.</p>
+
+    <div class="evolution">
+      <div class="evo-cell semantic">
+        <div class="evo-label" data-i18n="evo_sem_label">Degrau 1 · recuperação</div>
+        <div class="evo-name" data-i18n="evo_sem_name">Busca semântica</div>
+        <div class="evo-tagline" data-i18n="evo_sem_tag">Um passo. O dev decide tudo. Só devolve documentos.</div>
+      </div>
+      <div class="evo-cell rag">
+        <div class="evo-label" data-i18n="evo_rag_label">Degrau 2 · pipeline</div>
+        <div class="evo-name" data-i18n="evo_rag_name">RAG</div>
+        <div class="evo-tagline" data-i18n="evo_rag_tag">Dois passos fixos. O LLM escreve a resposta, mas não decide a busca.</div>
+      </div>
+      <div class="evo-cell agentic">
+        <div class="evo-label" data-i18n="evo_ag_label">Degrau 3 · loop</div>
+        <div class="evo-name" data-i18n="evo_ag_name">Agentic search</div>
+        <div class="evo-tagline" data-i18n="evo_ag_tag">N passos dinâmicos. O LLM decide o que buscar, quando e com qual ferramenta.</div>
+      </div>
+    </div>
+
+    <div class="running-example">
+      <div class="running-example-label" data-i18n="ex_label">Exemplo recorrente</div>
+      <p data-i18n="ex_text">Vamos acompanhar uma única pergunta de RH pelos três degraus: <em>"Compare nossa faixa salarial de engenharia com o mercado brasileiro e identifique cargos onde estamos defasados."</em> Você vai ver como a busca semântica sozinha não responde, RAG quase responde, e só agentic search resolve de verdade.</p>
+    </div>
+  </section>
+
+  <!-- ========== SECTION II: Semantic Search ========== -->
+  <section class="section">
+    <div class="section-head">
+      <span class="section-num">II.</span>
+      <h2 class="section-title" data-i18n="sem_sec_title">Busca semântica pura</h2>
+    </div>
+
+    <div class="tech-block">
+      <div class="tech-header">
+        <div>
+          <div class="tech-id">01 · <span data-i18n="sem_id">Recuperação</span></div>
+          <div class="tech-name" data-i18n="sem_name">Embed, compare, devolva</div>
+        </div>
+        <div class="tech-verdict good" data-i18n="sem_verdict">Simples, robusto, limitado</div>
+      </div>
+      <div class="tech-body">
+        <p class="tech-intro" data-i18n="sem_intro">Você converte a pergunta em vetor, compara com vetores dos documentos, devolve os <em>top-k</em> mais próximos. É isso. Não tem LLM no meio, não tem ciclo, não tem "entendimento" da pergunta. O usuário recebe uma lista de documentos ranqueados e se vira a partir daí.</p>
+
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="sem_when_label">Quando funciona bem</div>
+          <div class="grid-2">
+            <div class="card">
+              <h4 data-i18n="sem_good_h">Casos certeiros</h4>
+              <ul data-i18n="sem_good_list">
+                <li>Busca de FAQ, glossário, catálogo de produtos</li>
+                <li>"Encontre o slide parecido com este"</li>
+                <li>Deduplicação e clusterização de conteúdo</li>
+                <li>Pesquisa em corpus pequeno e homogêneo</li>
+              </ul>
+            </div>
+            <div class="card">
+              <h4 data-i18n="sem_bad_h">Onde falha</h4>
+              <ul data-i18n="sem_bad_list">
+                <li>Pergunta precisa de agregação ("quantos", "qual a média")</li>
+                <li>Pergunta exige comparação entre fontes</li>
+                <li>Pergunta depende de filtro numérico ou temporal</li>
+                <li>Pergunta tem múltiplas etapas</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="sem_ex_label">Nosso exemplo, aqui</div>
+          <p class="subsec-text" data-i18n="sem_ex_text">"Compare nossa faixa salarial com o mercado" devolve uma lista de documentos que <em>mencionam</em> faixa salarial. O usuário precisa ler, interpretar e fazer a comparação sozinho. Inútil para a pergunta real.</p>
+        </div>
+
+        <div class="tools-strip">
+          <span class="tools-strip-label" data-i18n="tools_label">Ferramentas</span>Qdrant · pgvector · LanceDB · Weaviate · bge-m3 · e5-mistral · Voyage embeddings
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION III: RAG ========== -->
+  <section class="section">
+    <div class="section-head">
+      <span class="section-num">III.</span>
+      <h2 class="section-title" data-i18n="rag_sec_title">RAG: gerar a resposta com base na busca</h2>
+    </div>
+    <p class="section-lede" data-i18n="rag_sec_lede">O padrão de produção dominante hoje. A busca semântica vira o primeiro passo de uma pipeline fixa; um LLM escreve a resposta usando os trechos recuperados como contexto. A maior parte das aplicações de IA em empresas é RAG, mesmo quando recebe outro nome.</p>
+
+    <div class="tech-block">
+      <div class="tech-header">
+        <div>
+          <div class="tech-id">02 · <span data-i18n="rag_id">Pipeline</span></div>
+          <div class="tech-name" data-i18n="rag_name">Retrieve, augment, generate</div>
+        </div>
+        <div class="tech-verdict caution" data-i18n="rag_verdict">O padrão de hoje, menos simples do que parece</div>
+      </div>
+      <div class="tech-body">
+        <p class="tech-intro" data-i18n="rag_intro">A ideia original é ingênua: recupere os trechos relevantes, cole no prompt, deixe o LLM responder. O problema mora nos detalhes: como fatiar os documentos, como reescrever a pergunta, como ordenar o contexto, como citar, como avaliar. Cada um desses itens vira um mini-projeto.</p>
+
+        <!-- Subsec: Chunking -->
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="chunk_label">Chunking · o primeiro trade-off</div>
+          <h3 class="subsec-title" data-i18n="chunk_title">Fatias grandes têm contexto. Fatias pequenas têm precisão.</h3>
+          <p class="subsec-text" data-i18n="chunk_text">Chunks grandes preservam o contexto em volta da informação relevante, mas diluem o sinal no embedding e ocupam mais do orçamento de tokens. Chunks pequenos embedam melhor, mas perdem o contexto e explodem a quantidade de vetores armazenados. O ponto ótimo depende do corpus; 300 a 800 tokens com 10 a 20% de overlap é a faixa padrão.</p>
+
+          <div class="demo">
+            <div class="demo-label" data-i18n="chunk_demo_label">Demo · mova o slider</div>
+            <p class="demo-explainer" data-i18n="chunk_demo_explainer">Mesmo texto, fatiado em chunks de tamanhos diferentes. Repare como fatias pequenas fragmentam informações que vêm juntas naturalmente ("R$ 12.000" e "backend sênior"), e fatias grandes engolem boilerplate junto com o conteúdo.</p>
+            <div class="chunk-slider-wrap">
+              <label for="chunk-slider" data-i18n="chunk_size_label">Tamanho do chunk:</label>
+              <input type="range" min="40" max="300" value="120" class="chunk-slider" id="chunk-slider">
+              <div class="chunk-value"><span id="chunk-size-val">120</span> <span data-i18n="chunk_chars">chars</span></div>
+            </div>
+            <div class="chunk-display" id="chunk-display"></div>
+            <div class="chunk-stats">
+              <div class="chunk-stat">
+                <div class="chunk-stat-label" data-i18n="chunk_stat_n">Nº de chunks</div>
+                <div class="chunk-stat-val" id="chunk-stat-n">0</div>
+              </div>
+              <div class="chunk-stat">
+                <div class="chunk-stat-label" data-i18n="chunk_stat_avg">Tokens/chunk (aprox.)</div>
+                <div class="chunk-stat-val" id="chunk-stat-avg">0</div>
+              </div>
+              <div class="chunk-stat">
+                <div class="chunk-stat-label" data-i18n="chunk_stat_cost">Custo relativo</div>
+                <div class="chunk-stat-val" id="chunk-stat-cost">-</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subsec: Query transformations -->
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="qt_label">Query transformations · tratar a pergunta antes de buscar</div>
+          <h3 class="subsec-title" data-i18n="qt_title">A pergunta crua raramente é a melhor query</h3>
+          <p class="subsec-text" data-i18n="qt_text">A query do usuário é curta, vaga, cheia de pronomes e contexto implícito. Várias técnicas tratam disso antes da recuperação. Expansão gera variações; HyDE escreve uma resposta hipotética e embeda ela (porque respostas são mais parecidas com documentos do que perguntas); decomposição quebra em subperguntas.</p>
+
+          <div class="demo">
+            <div class="demo-label" data-i18n="qt_demo_label">Demo · escreva uma pergunta</div>
+            <p class="demo-explainer" data-i18n="qt_demo_explainer">Digite uma pergunta sobre RH (ou use a pré-preenchida) e veja como três técnicas diferentes a transformam antes da recuperação.</p>
+            <input type="text" class="qt-input" id="qt-input" value="Por que nossos engenheiros estão pedindo demissão?">
+            <div class="qt-output" id="qt-output"></div>
+          </div>
+        </div>
+
+        <!-- Subsec: Full pipeline walkthrough -->
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="rag_walk_label">Pipeline completa · passo a passo</div>
+          <h3 class="subsec-title" data-i18n="rag_walk_title">Os cinco blocos que compõem um RAG de produção</h3>
+          <p class="subsec-text" data-i18n="rag_walk_text">Clique em cada passo para ver o que acontece com a nossa pergunta. Repare que a resposta final parece mágica, mas cada bloco é uma decisão de engenharia independente.</p>
+
+          <div class="demo">
+            <div class="rag-steps">
+              <button class="rag-step active" data-step="0">
+                <div class="rag-step-num">01</div>
+                <div class="rag-step-name" data-i18n="rag_step_1">Query</div>
+              </button>
+              <button class="rag-step" data-step="1">
+                <div class="rag-step-num">02</div>
+                <div class="rag-step-name" data-i18n="rag_step_2">Retrieve</div>
+              </button>
+              <button class="rag-step" data-step="2">
+                <div class="rag-step-num">03</div>
+                <div class="rag-step-name" data-i18n="rag_step_3">Rerank</div>
+              </button>
+              <button class="rag-step" data-step="3">
+                <div class="rag-step-num">04</div>
+                <div class="rag-step-name" data-i18n="rag_step_4">Assemble</div>
+              </button>
+              <button class="rag-step" data-step="4">
+                <div class="rag-step-num">05</div>
+                <div class="rag-step-name" data-i18n="rag_step_5">Generate</div>
+              </button>
+            </div>
+            <div class="rag-display">
+              <div class="rag-display-label" id="rag-display-label">Query</div>
+              <div class="rag-display-content" id="rag-display-content"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="failures">
+          <div class="failures-label" data-i18n="rag_fail_label">Modos de falha típicos</div>
+          <ul data-i18n="rag_fail_list">
+            <li>Alucinação fundamentada: o LLM inventa, mas agora com citações falsas que parecem reais</li>
+            <li>Contexto insuficiente: o chunk certo não foi recuperado, o LLM inventa para preencher</li>
+            <li>Contradição entre chunks: dois documentos divergem, o LLM escolhe arbitrariamente</li>
+            <li>Perguntas que exigem agregação ("quantos", "qual a média") fracassam porque o LLM não soma</li>
+            <li>Queries temporais ("último trimestre") falham sem metadados estruturados</li>
+          </ul>
+        </div>
+
+        <div class="corner">
+          <strong data-i18n="rag_corner_label">Nosso exemplo, aqui</strong>
+          <span data-i18n="rag_corner_text">RAG encontra documentos internos sobre salários e documentos externos sobre faixas de mercado, e o LLM escreve uma resposta razoável. Mas se a tabela de mercado estiver em uma PDF mal extraída, ou se "cargo defasado" exigir calcular uma diferença percentual, o sistema fracassa silenciosamente. É aqui que agentic search começa a valer a pena.</span>
+        </div>
+
+        <div class="tools-strip">
+          <span class="tools-strip-label" data-i18n="tools_label">Ferramentas</span>LlamaIndex · Haystack · txtai · LangChain · RAGAS (eval) · Cohere Rerank · Claude / GPT (generation)
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION IV: Agentic Search ========== -->
+  <section class="section">
+    <div class="section-head">
+      <span class="section-num">IV.</span>
+      <h2 class="section-title" data-i18n="ag_sec_title">Agentic search: quando o LLM dirige a busca</h2>
+    </div>
+    <p class="section-lede" data-i18n="ag_sec_lede">O LLM deixa de ser o <em>último</em> passo da pipeline e vira o <em>coordenador</em> dela. Planeja, chama ferramentas, lê os resultados, decide se precisa de mais, e só aí responde. É a fronteira produtiva do momento, e também onde os custos podem fugir do controle.</p>
+
+    <div class="tech-block">
+      <div class="tech-header">
+        <div>
+          <div class="tech-id">03 · <span data-i18n="ag_id">Loop</span></div>
+          <div class="tech-name" data-i18n="ag_name">Plan, act, observe, decide</div>
+        </div>
+        <div class="tech-verdict frontier" data-i18n="ag_verdict">Fronteira · usar com parcimônia</div>
+      </div>
+      <div class="tech-body">
+        <p class="tech-intro" data-i18n="ag_intro">O padrão base é o loop ReAct: o modelo produz um <em>Thought</em> (o que fazer a seguir), uma <em>Action</em> (qual ferramenta chamar, com quais argumentos), recebe uma <em>Observation</em> (o resultado), e decide se continua ou responde. Em cima disso vêm variações: decomposição de query, auto-reflexão, paralelização, verificação de resultados.</p>
+
+        <!-- Subsec: ReAct loop -->
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="react_label">ReAct · o loop base</div>
+          <h3 class="subsec-title" data-i18n="react_title">Pensar, agir, observar, repetir</h3>
+          <p class="subsec-text" data-i18n="react_text">Veja uma pergunta simples passar pelo loop. O agente decide sozinho quando tem informação suficiente para responder. Repare que o número de passos não é fixo. Para a mesma pergunta, em outro dia, poderiam ser três ou cinco.</p>
+
+          <div class="demo">
+            <div class="demo-label" data-i18n="react_demo_label">Demo · rode o agente</div>
+            <p class="demo-explainer" data-i18n="react_demo_explainer">Pergunta: <em>"Qual é o salário médio de backend sênior no Brasil e quanto pagamos aos nossos?"</em> Clique em "Rodar" e acompanhe o loop.</p>
+            <div class="demo-controls">
+              <button class="demo-btn" id="react-run" data-i18n="react_run">Rodar agente</button>
+              <button class="demo-btn ghost" id="react-reset" data-i18n="demo_reset">Reiniciar</button>
+            </div>
+            <div class="react-turns" id="react-turns"></div>
+          </div>
+        </div>
+
+        <!-- Subsec: Decomposition tree -->
+        <div class="subsec">
+          <div class="subsec-head" data-i18n="tree_label">Decomposição · quebrar a pergunta</div>
+          <h3 class="subsec-title" data-i18n="tree_title">Uma pergunta grande vira várias pequenas</h3>
+          <p class="subsec-text" data-i18n="tree_text">Perguntas analíticas raramente cabem em uma única busca. O agente identifica subperguntas, escolhe a ferramenta certa para cada uma, e monta a resposta final a partir dos resultados paralelos. Aqui é onde agentic search deixa RAG para trás.</p>
+
+          <div class="demo">
+            <div class="demo-label" data-i18n="tree_demo_label">Demo · decomposição ao vivo</div>
+            <p class="demo-explainer" data-i18n="tree_demo_explainer">Nossa pergunta de RH, decomposta. Cada ramo é uma subquery; cada folha é uma chamada de ferramenta. Clique em "Decompor" para ver o agente trabalhando.</p>
+            <div class="demo-controls">
+              <button class="demo-btn" id="tree-run" data-i18n="tree_run">Decompor</button>
+            </div>
+            <div class="tree" id="tree-display"></div>
+          </div>
+        </div>
+
+        <div class="failures">
+          <div class="failures-label" data-i18n="ag_fail_label">Modos de falha típicos</div>
+          <ul data-i18n="ag_fail_list">
+            <li>Loops infinitos: o agente chama a mesma ferramenta repetidamente sem progresso</li>
+            <li>Custo explosivo: uma pergunta simples desencadeia 30 chamadas de LLM e 15 chamadas de API</li>
+            <li>Derrapagem (context drift): após muitos passos, o agente perde de vista a pergunta original</li>
+            <li>Escolha errada de ferramenta: o agente usa web search quando deveria consultar o BD interno</li>
+            <li>Alucinação de parâmetros: o agente inventa IDs, datas ou filtros que não existem</li>
+          </ul>
+        </div>
+
+        <div class="corner">
+          <strong data-i18n="ag_corner_label">Nosso exemplo, aqui</strong>
+          <span data-i18n="ag_corner_text">O agente decompõe em: (1) obter salários internos por cargo via SQL, (2) buscar benchmarks externos via web search e relatórios de mercado, (3) comparar usando code execution para calcular diferenças percentuais. Cada subquery usa a ferramenta adequada, e o resultado final é uma análise executiva, não uma pilha de documentos.</span>
+        </div>
+
+        <div class="tools-strip">
+          <span class="tools-strip-label" data-i18n="tools_label">Ferramentas</span>Claude (tool use) · CrewAI · LangGraph · Mastra · MCP · Firecrawl (web) · code execution · structured output
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION V: When to use which ========== -->
+  <section class="section">
+    <div class="section-head">
+      <span class="section-num">V.</span>
+      <h2 class="section-title" data-i18n="decide_title">Quando usar qual</h2>
+    </div>
+    <p class="section-lede" data-i18n="decide_lede">Mais sofisticado não é melhor. Cada degrau da escada cobra em custo, latência e complexidade de debug. Responda três perguntas e veja a recomendação.</p>
+
+    <div class="matrix-quiz">
+      <div class="matrix-q">
+        <div class="matrix-q-label" data-i18n="q1">1. A pergunta do usuário cabe em uma única busca?</div>
+        <div class="matrix-options">
+          <button class="matrix-opt" data-q="0" data-val="1" data-i18n="q1_a">Sim, é direta</button>
+          <button class="matrix-opt" data-q="0" data-val="2" data-i18n="q1_b">Não, precisa combinar fontes ou fazer cálculos</button>
+        </div>
+      </div>
+      <div class="matrix-q">
+        <div class="matrix-q-label" data-i18n="q2">2. O usuário quer uma resposta redigida ou só os documentos?</div>
+        <div class="matrix-options">
+          <button class="matrix-opt" data-q="1" data-val="1" data-i18n="q2_a">Só os documentos</button>
+          <button class="matrix-opt" data-q="1" data-val="2" data-i18n="q2_b">Uma resposta pronta</button>
+        </div>
+      </div>
+      <div class="matrix-q">
+        <div class="matrix-q-label" data-i18n="q3">3. Existem ferramentas externas essenciais (SQL, API, web, code exec)?</div>
+        <div class="matrix-options">
+          <button class="matrix-opt" data-q="2" data-val="1" data-i18n="q3_a">Não, só os documentos bastam</button>
+          <button class="matrix-opt" data-q="2" data-val="2" data-i18n="q3_b">Sim, preciso combinar várias</button>
+        </div>
+      </div>
+      <div class="matrix-result" id="matrix-result">
+        <div class="matrix-verdict" data-i18n="matrix_verdict">Recomendação</div>
+        <div class="matrix-tech" id="matrix-tech"></div>
+        <p class="matrix-rationale" id="matrix-rationale"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ========== SECTION VI: Closer ========== -->
+  <section class="section">
+    <div class="section-head">
+      <span class="section-num">VI.</span>
+      <h2 class="section-title" data-i18n="closer_title">O que de fato muda entre os três</h2>
+    </div>
+    <div class="pullquote">
+      <p data-i18n="closer_p1">A fronteira técnica não está mais em "que modelo de embedding usar" ou "qual banco vetorial é mais rápido". Essas são decisões de commodity. A fronteira está em <em>quanta autonomia dar ao LLM sobre o próprio processo de busca</em>. Busca semântica não dá nenhuma; RAG dá a do último passo; agentic search dá todas.</p>
+      <p data-i18n="closer_p2">A regra prática honesta: comece com RAG. Só suba para agentic search quando você conseguir enumerar, por escrito, pelo menos três perguntas reais de usuário que RAG não resolve. Sem isso, você está pagando custo de agente por uma tarefa que dois embeddings e um prompt decente já resolviam.</p>
+      <p data-i18n="closer_p3">E a regra de ouro para produção: todo agente precisa de três coisas não-negociáveis. Um orçamento máximo de passos (para evitar loops), logs verbosos de cada turno (para debugar), e um humano no circuito quando o custo por resposta passa do limiar de segurança.</p>
+    </div>
+  </section>
+
+  <footer class="colophon">
+    <span data-i18n="colophon">Notas de campo sobre NLP aplicado · Composto em IBM Plex</span>
+  </footer>
+
+</div>
+
+<script>
+(function() {
+  // ================================================================
+  // TRANSLATIONS
+  // ================================================================
+  const translations = {
+    pt: {
+      chapter: "Notas de campo · 02",
+      title: "Busca semântica, RAG e agentes de pesquisa",
+      lede: "Três formas de conectar LLMs a dados reais. Cada uma resolve uma fraqueza da anterior e introduz uma nova. Quando usar qual, e por quê.",
+
+      evo_title: "Três degraus na mesma escada",
+      evo_lede: "O que muda entre os três não é o modelo de embedding nem o banco vetorial. O que muda é <em>quem toma as decisões</em> sobre o que buscar, quando buscar de novo, e quando parar.",
+      evo_sem_label: "Degrau 1 · recuperação",
+      evo_sem_name: "Busca semântica",
+      evo_sem_tag: "Um passo. O dev decide tudo. Só devolve documentos.",
+      evo_rag_label: "Degrau 2 · pipeline",
+      evo_rag_name: "RAG",
+      evo_rag_tag: "Dois passos fixos. O LLM escreve a resposta, mas não decide a busca.",
+      evo_ag_label: "Degrau 3 · loop",
+      evo_ag_name: "Agentic search",
+      evo_ag_tag: "N passos dinâmicos. O LLM decide o que buscar, quando e com qual ferramenta.",
+
+      ex_label: "Exemplo recorrente",
+      ex_text: "Vamos acompanhar uma única pergunta de RH pelos três degraus: <em>\"Compare nossa faixa salarial de engenharia com o mercado brasileiro e identifique cargos onde estamos defasados.\"</em> Você vai ver como a busca semântica sozinha não responde, RAG quase responde, e só agentic search resolve de verdade.",
+
+      sem_sec_title: "Busca semântica pura",
+      sem_id: "Recuperação",
+      sem_name: "Embed, compare, devolva",
+      sem_verdict: "Simples, robusto, limitado",
+      sem_intro: "Você converte a pergunta em vetor, compara com os vetores dos documentos, devolve os <em>top-k</em> mais próximos. É isso. Nenhum LLM no meio, nenhum ciclo, nenhum \"entendimento\" da pergunta. O usuário recebe uma lista de documentos ranqueados e faz o que quiser com ela.",
+      sem_when_label: "Quando funciona bem",
+      sem_good_h: "Casos certeiros",
+      sem_good_list: "<li>Busca de FAQ, glossário, catálogo de produtos</li><li>\"Encontre o slide parecido com este\"</li><li>Deduplicação e clusterização de conteúdo</li><li>Pesquisa em corpus pequeno e homogêneo</li>",
+      sem_bad_h: "Onde falha",
+      sem_bad_list: "<li>Pergunta precisa de agregação (\"quantos\", \"qual a média\")</li><li>Pergunta exige comparação entre fontes</li><li>Pergunta depende de filtro numérico ou temporal</li><li>Pergunta tem múltiplas etapas</li>",
+      sem_ex_label: "Nosso exemplo, aqui",
+      sem_ex_text: "\"Compare nossa faixa salarial com o mercado\" devolve uma lista de documentos que <em>mencionam</em> faixa salarial. O usuário precisa ler, interpretar e fazer a comparação sozinho. Inútil para a pergunta real.",
+      tools_label: "Ferramentas",
+
+      rag_sec_title: "RAG: gerar a resposta com base na busca",
+      rag_sec_lede: "O padrão de produção dominante hoje. A busca semântica vira o primeiro passo de uma pipeline fixa; um LLM escreve a resposta usando os trechos recuperados como contexto. A maior parte das aplicações de IA em empresas é RAG, mesmo quando recebe outro nome.",
+      rag_id: "Pipeline",
+      rag_name: "Retrieve, augment, generate",
+      rag_verdict: "O padrão de hoje, menos simples do que parece",
+      rag_intro: "A ideia original é ingênua: recupere os trechos relevantes, cole no prompt, deixe o LLM responder. O problema mora nos detalhes: como fatiar os documentos, como reescrever a pergunta, como ordenar o contexto, como citar, como avaliar. Cada um desses itens vira um mini-projeto.",
+
+      chunk_label: "Chunking · o primeiro trade-off",
+      chunk_title: "Fatias grandes têm contexto. Fatias pequenas têm precisão.",
+      chunk_text: "Chunks grandes preservam o contexto em volta da informação relevante, mas diluem o sinal no embedding e consomem mais tokens. Chunks pequenos embedam melhor, mas perdem o contexto e inflam a quantidade de vetores armazenados. O ponto ótimo depende do corpus; 300 a 800 tokens com 10 a 20% de sobreposição é a faixa padrão.",
+      chunk_demo_label: "Demo · mova o slider",
+      chunk_demo_explainer: "Mesmo texto, fatiado em chunks de tamanhos diferentes. Repare como fatias pequenas fragmentam informações que vêm juntas naturalmente (\"R$ 12.000\" e \"backend sênior\"), e fatias grandes engolem boilerplate junto com o conteúdo.",
+      chunk_size_label: "Tamanho do chunk:",
+      chunk_chars: "chars",
+      chunk_stat_n: "Nº de chunks",
+      chunk_stat_avg: "Tokens/chunk (aprox.)",
+      chunk_stat_cost: "Custo relativo",
+
+      qt_label: "Query transformations · tratar a pergunta antes de buscar",
+      qt_title: "A pergunta crua raramente é a melhor query",
+      qt_text: "A query do usuário é curta, vaga, cheia de pronomes e contexto implícito. Várias técnicas tratam disso antes da recuperação. Expansão gera variações; HyDE escreve uma resposta hipotética e embeda ela (porque respostas são mais parecidas com documentos do que perguntas); decomposição quebra em subperguntas.",
+      qt_demo_label: "Demo · escreva uma pergunta",
+      qt_demo_explainer: "Digite uma pergunta sobre RH (ou use a pré-preenchida) e veja como três técnicas diferentes a transformam antes da recuperação.",
+
+      rag_walk_label: "Pipeline completa · passo a passo",
+      rag_walk_title: "Os cinco blocos que compõem um RAG de produção",
+      rag_walk_text: "Clique em cada passo para ver o que acontece com a nossa pergunta. Repare que a resposta final parece mágica, mas cada bloco é uma decisão de engenharia independente.",
+      rag_step_1: "Query",
+      rag_step_2: "Retrieve",
+      rag_step_3: "Rerank",
+      rag_step_4: "Assemble",
+      rag_step_5: "Generate",
+
+      rag_fail_label: "Modos de falha típicos",
+      rag_fail_list: "<li>Alucinação fundamentada: o LLM inventa, mas agora com citações falsas que parecem reais</li><li>Contexto insuficiente: o chunk certo não foi recuperado, o LLM inventa para preencher</li><li>Contradição entre chunks: dois documentos divergem, o LLM escolhe arbitrariamente</li><li>Perguntas que exigem agregação (\"quantos\", \"qual a média\") fracassam porque o LLM não soma</li><li>Queries temporais (\"último trimestre\") falham sem metadados estruturados</li>",
+      rag_corner_label: "Nosso exemplo, aqui",
+      rag_corner_text: "RAG encontra documentos internos sobre salários e documentos externos sobre faixas de mercado, e o LLM escreve uma resposta razoável. Mas se a tabela de mercado estiver em uma PDF mal extraída, ou se \"cargo defasado\" exigir calcular uma diferença percentual, o sistema fracassa silenciosamente. É aqui que agentic search começa a valer a pena.",
+
+      ag_sec_title: "Agentic search: quando o LLM dirige a busca",
+      ag_sec_lede: "O LLM deixa de ser o <em>último</em> passo da pipeline e vira o <em>coordenador</em> dela. Planeja, chama ferramentas, lê os resultados, decide se precisa de mais, e só aí responde. É a fronteira produtiva do momento, e também onde os custos podem fugir do controle.",
+      ag_id: "Loop",
+      ag_name: "Plan, act, observe, decide",
+      ag_verdict: "Fronteira · usar com parcimônia",
+      ag_intro: "O padrão base é o loop ReAct: o modelo produz um <em>Thought</em> (o que fazer a seguir), uma <em>Action</em> (qual ferramenta chamar, com quais argumentos), recebe uma <em>Observation</em> (o resultado), e decide se continua ou responde. A partir dessa base vêm as variações: decomposição de query, auto-reflexão, paralelização, verificação de resultados.",
+
+      react_label: "ReAct · o loop base",
+      react_title: "Pensar, agir, observar, repetir",
+      react_text: "Veja uma pergunta simples passar pelo loop. O agente decide sozinho quando tem informação suficiente para responder. Repare que o número de passos não é fixo. Para a mesma pergunta, em outro dia, poderiam ser três ou cinco.",
+      react_demo_label: "Demo · rode o agente",
+      react_demo_explainer: "Pergunta: <em>\"Qual é o salário médio de backend sênior no Brasil e quanto pagamos aos nossos?\"</em> Clique em \"Rodar\" e acompanhe o loop.",
+      react_run: "Rodar agente",
+      demo_reset: "Reiniciar",
+
+      tree_label: "Decomposição · quebrar a pergunta",
+      tree_title: "Uma pergunta grande vira várias pequenas",
+      tree_text: "Perguntas analíticas raramente cabem em uma única busca. O agente identifica subperguntas, escolhe a ferramenta certa para cada uma, e monta a resposta final a partir dos resultados paralelos. Aqui é onde agentic search deixa RAG para trás.",
+      tree_demo_label: "Demo · decomposição ao vivo",
+      tree_demo_explainer: "Nossa pergunta de RH, decomposta. Cada ramo é uma subquery; cada folha é uma chamada de ferramenta. Clique em \"Decompor\" para ver o agente trabalhando.",
+      tree_run: "Decompor",
+
+      ag_fail_label: "Modos de falha típicos",
+      ag_fail_list: "<li>Loops infinitos: o agente chama a mesma ferramenta repetidamente sem progresso</li><li>Custo explosivo: uma pergunta simples desencadeia 30 chamadas de LLM e 15 chamadas de API</li><li>Derrapagem (context drift): após muitos passos, o agente perde de vista a pergunta original</li><li>Escolha errada de ferramenta: o agente usa web search quando deveria consultar o BD interno</li><li>Alucinação de parâmetros: o agente inventa IDs, datas ou filtros que não existem</li>",
+      ag_corner_label: "Nosso exemplo, aqui",
+      ag_corner_text: "O agente decompõe em: (1) obter salários internos por cargo via SQL, (2) buscar benchmarks externos via web search e relatórios de mercado, (3) comparar usando code execution para calcular diferenças percentuais. Cada subquery usa a ferramenta adequada, e o resultado final é uma análise executiva, não uma pilha de documentos.",
+
+      decide_title: "Quando usar qual",
+      decide_lede: "Mais sofisticado não é melhor. Cada degrau da escada cobra em custo, latência e dificuldade de debugar. Responda três perguntas e veja a recomendação.",
+      q1: "1. A pergunta do usuário cabe em uma única busca?",
+      q1_a: "Sim, é direta",
+      q1_b: "Não, precisa combinar fontes ou fazer cálculos",
+      q2: "2. O usuário quer uma resposta redigida ou só os documentos?",
+      q2_a: "Só os documentos",
+      q2_b: "Uma resposta pronta",
+      q3: "3. Existem ferramentas externas essenciais (SQL, API, web, code exec)?",
+      q3_a: "Não, só os documentos bastam",
+      q3_b: "Sim, preciso combinar várias",
+      matrix_verdict: "Recomendação",
+
+      closer_title: "O que de fato muda entre os três",
+      closer_p1: "A fronteira técnica não está mais em \"que modelo de embedding usar\" ou \"qual banco vetorial é mais rápido\". Essas são decisões de commodity. A fronteira está em <em>quanta autonomia dar ao LLM sobre o próprio processo de busca</em>. Busca semântica não dá nenhuma; RAG dá a do último passo; agentic search dá todas.",
+      closer_p2: "A regra prática honesta: comece com RAG. Só suba para agentic search quando você conseguir enumerar, por escrito, pelo menos três perguntas reais de usuário que RAG não resolve. Sem isso, você está pagando custo de agente por uma tarefa que dois embeddings e um prompt decente já resolvem.",
+      closer_p3: "E a regra de ouro para produção: todo agente precisa de três coisas não-negociáveis. Um orçamento máximo de passos (para evitar loops), logs verbosos de cada turno (para debugar), e um humano no circuito quando o custo por resposta passa do limiar de segurança.",
+
+      colophon: "Notas de campo sobre NLP aplicado · Composto em IBM Plex"
+    },
+    en: {
+      chapter: "Field notes · 02",
+      title: "Semantic search, RAG, and research agents",
+      lede: "Three ways to connect LLMs to real data. Each solves a weakness of the previous and introduces a new one. When to use which, and why.",
+
+      evo_title: "Three steps on the same ladder",
+      evo_lede: "What changes between the three is not the embedding model or the vector database. Those are commodity decisions. What changes is <em>who makes the decisions</em> about what to search, when to search again, and when to stop.",
+      evo_sem_label: "Step 1 · retrieval",
+      evo_sem_name: "Semantic search",
+      evo_sem_tag: "One step. Dev decides everything. Returns documents only.",
+      evo_rag_label: "Step 2 · pipeline",
+      evo_rag_name: "RAG",
+      evo_rag_tag: "Two fixed steps. The LLM writes the answer but doesn't decide the search.",
+      evo_ag_label: "Step 3 · loop",
+      evo_ag_name: "Agentic search",
+      evo_ag_tag: "N dynamic steps. The LLM decides what to search, when, and with which tool.",
+
+      ex_label: "Running example",
+      ex_text: "We'll follow a single HR question through all three steps: <em>\"Compare our engineering salary range with the Brazilian market and identify roles where we lag.\"</em> You'll see how semantic search alone can't answer it, RAG almost can, and only agentic search actually solves it.",
+
+      sem_sec_title: "Pure semantic search",
+      sem_id: "Retrieval",
+      sem_name: "Embed, compare, return",
+      sem_verdict: "Simple, robust, limited",
+      sem_intro: "You turn the question into a vector, compare it against document vectors, return the <em>top-k</em> nearest. That's it. No LLM in the loop, no cycle, no \"understanding\" of the question. The user gets a ranked list and figures it out from there.",
+      sem_when_label: "Where it works",
+      sem_good_h: "Solid fits",
+      sem_good_list: "<li>FAQ search, glossary, product catalog</li><li>\"Find me a slide like this one\"</li><li>Deduplication and clustering of content</li><li>Search in a small, homogeneous corpus</li>",
+      sem_bad_h: "Where it fails",
+      sem_bad_list: "<li>Questions needing aggregation (\"how many\", \"average\")</li><li>Questions requiring comparison across sources</li><li>Questions with numeric or temporal filters</li><li>Multi-step questions</li>",
+      sem_ex_label: "Our example, here",
+      sem_ex_text: "\"Compare our salaries with the market\" returns a list of documents that <em>mention</em> salary bands. The user has to read, interpret, and compare by hand. Useless for the actual question.",
+      tools_label: "Tools",
+
+      rag_sec_title: "RAG: generation with retrieved context",
+      rag_sec_lede: "Today's dominant production pattern. Semantic search becomes the first step of a fixed pipeline; an LLM writes the answer using retrieved chunks as context. 80% of enterprise AI apps are RAG, even when called something else.",
+      rag_id: "Pipeline",
+      rag_name: "Retrieve, augment, generate",
+      rag_verdict: "The current default, subtler than it looks",
+      rag_intro: "The naive idea: retrieve relevant chunks, paste into the prompt, let the LLM answer. But the devil is in the details: how to chunk documents, how to rewrite the query, how to order the context, how to cite, how to evaluate. Each of these is a mini-project.",
+
+      chunk_label: "Chunking · the first trade-off",
+      chunk_title: "Big chunks have context. Small chunks have precision.",
+      chunk_text: "Large chunks preserve the context around the relevant information but dilute the signal in the embedding and eat more token budget. Small chunks embed better but lose context and explode the number of stored vectors. The sweet spot depends on the corpus; 300 to 800 tokens with 10 to 20% overlap is the standard range.",
+      chunk_demo_label: "Demo · move the slider",
+      chunk_demo_explainer: "Same text, sliced into different chunk sizes. Notice how small slices fragment information that belongs together (\"R$ 12,000\" and \"senior backend\"), and large slices swallow boilerplate along with the content.",
+      chunk_size_label: "Chunk size:",
+      chunk_chars: "chars",
+      chunk_stat_n: "# of chunks",
+      chunk_stat_avg: "Tokens/chunk (approx.)",
+      chunk_stat_cost: "Relative cost",
+
+      qt_label: "Query transformations · treating the question before searching",
+      qt_title: "The raw question is rarely the best query",
+      qt_text: "The user's query is short, vague, full of pronouns and implicit context. Several techniques handle this before retrieval. Expansion generates variants; HyDE writes a hypothetical answer and embeds that (because answers are more similar to documents than questions are); decomposition breaks it into sub-questions.",
+      qt_demo_label: "Demo · type a question",
+      qt_demo_explainer: "Type an HR-related question (or use the prefilled one) and watch three different techniques transform it before retrieval.",
+
+      rag_walk_label: "Full pipeline · step by step",
+      rag_walk_title: "The five blocks that make up a production RAG",
+      rag_walk_text: "Click each step to see what happens to our question. The final answer feels magical, but each block is an independent engineering decision.",
+      rag_step_1: "Query",
+      rag_step_2: "Retrieve",
+      rag_step_3: "Rerank",
+      rag_step_4: "Assemble",
+      rag_step_5: "Generate",
+
+      rag_fail_label: "Typical failure modes",
+      rag_fail_list: "<li>Grounded hallucination: the LLM makes things up, but now with fake citations that look real</li><li>Insufficient context: the right chunk wasn't retrieved, the LLM makes things up to fill the gap</li><li>Contradictory chunks: two documents disagree, the LLM picks one arbitrarily</li><li>Aggregation questions (\"how many\", \"average\") fail because the LLM doesn't do arithmetic</li><li>Temporal queries (\"last quarter\") fail without structured metadata</li>",
+      rag_corner_label: "Our example, here",
+      rag_corner_text: "RAG finds internal documents about salaries and external documents about market ranges, and the LLM writes a reasonable answer. But if the market table is locked in a badly-OCR'd PDF, or if \"role lagging\" requires computing a percentage difference, the system fails silently. This is where agentic search starts paying off.",
+
+      ag_sec_title: "Agentic search: when the LLM drives the search",
+      ag_sec_lede: "The LLM stops being the <em>last</em> step of the pipeline and becomes its <em>coordinator</em>. It plans, calls tools, reads results, decides if it needs more, and only then answers. It's the productive frontier right now, and also where costs can spiral.",
+      ag_id: "Loop",
+      ag_name: "Plan, act, observe, decide",
+      ag_verdict: "Frontier · use sparingly",
+      ag_intro: "The base pattern is the ReAct loop: the model produces a <em>Thought</em> (what to do next), an <em>Action</em> (which tool to call, with what arguments), receives an <em>Observation</em> (the result), and decides whether to continue or answer. Variations build on top: query decomposition, self-reflection, parallelization, result verification.",
+
+      react_label: "ReAct · the base loop",
+      react_title: "Think, act, observe, repeat",
+      react_text: "Watch a simple question go through the loop. The agent decides on its own when it has enough information to answer. Note that the number of steps isn't fixed. For the same question, on a different day, it could be three or five.",
+      react_demo_label: "Demo · run the agent",
+      react_demo_explainer: "Question: <em>\"What is the average senior backend salary in Brazil and how much do we pay ours?\"</em> Click \"Run\" and follow the loop.",
+      react_run: "Run agent",
+      demo_reset: "Reset",
+
+      tree_label: "Decomposition · breaking down the question",
+      tree_title: "A big question becomes several small ones",
+      tree_text: "Analytical questions rarely fit in a single search. The agent identifies sub-questions, picks the right tool for each, and assembles the final answer from parallel results. This is where agentic search leaves RAG behind.",
+      tree_demo_label: "Demo · live decomposition",
+      tree_demo_explainer: "Our HR question, decomposed. Each branch is a sub-query; each leaf is a tool call. Click \"Decompose\" to watch the agent work.",
+      tree_run: "Decompose",
+
+      ag_fail_label: "Typical failure modes",
+      ag_fail_list: "<li>Infinite loops: the agent calls the same tool repeatedly without progress</li><li>Cost blowouts: a simple question triggers 30 LLM calls and 15 API calls</li><li>Context drift: after many steps, the agent loses sight of the original question</li><li>Wrong tool choice: the agent uses web search when it should query the internal DB</li><li>Hallucinated parameters: the agent invents IDs, dates, or filters that don't exist</li>",
+      ag_corner_label: "Our example, here",
+      ag_corner_text: "The agent decomposes into: (1) fetch internal salaries per role via SQL, (2) fetch external benchmarks via web search and market reports, (3) compare using code execution to calculate percentage differences. Each sub-query uses the appropriate tool, and the final result is an executive analysis, not a stack of documents.",
+
+      decide_title: "When to use which",
+      decide_lede: "More sophisticated isn't better. Each rung of the ladder charges you in cost, latency, and debugging complexity. Answer three questions and see the recommendation.",
+      q1: "1. Does the user's question fit in a single search?",
+      q1_a: "Yes, it's direct",
+      q1_b: "No, it needs combining sources or doing math",
+      q2: "2. Does the user want a written answer, or just the documents?",
+      q2_a: "Just the documents",
+      q2_b: "A ready-made answer",
+      q3: "3. Are external tools essential (SQL, API, web, code exec)?",
+      q3_a: "No, just the documents are enough",
+      q3_b: "Yes, I need to combine several",
+      matrix_verdict: "Recommendation",
+
+      closer_title: "What actually shifts between the three",
+      closer_p1: "The technical frontier is no longer \"which embedding model\" or \"which vector database is fastest.\" Those are commodity decisions. The frontier is <em>how much autonomy to give the LLM over the search process itself</em>. Semantic search gives none; RAG gives the last step; agentic search gives all of them.",
+      closer_p2: "The honest rule of thumb: start with RAG. Only climb to agentic search when you can enumerate, in writing, at least three real user questions that RAG doesn't solve. Without that, you're paying agent-level cost for a task that two embeddings and a decent prompt already solved.",
+      closer_p3: "And the golden rule for production: every agent needs three non-negotiables. A maximum step budget (to prevent loops), verbose logs of each turn (to debug), and a human in the loop when the cost per response exceeds a safety threshold.",
+
+      colophon: "Field notes on applied NLP · Typeset in IBM Plex"
+    }
+  };
+
+  function applyLanguage(lang) {
+    const dict = translations[lang];
+    document.documentElement.lang = lang === "pt" ? "pt-BR" : "en";
+    document.querySelectorAll("[data-i18n]").forEach(function(el) {
+      const key = el.getAttribute("data-i18n");
+      if (dict[key] !== undefined) el.innerHTML = dict[key];
+    });
+    // Re-render dynamic demos that embed text
+    if (typeof renderChunks === "function") renderChunks();
+    if (typeof renderQt === "function") renderQt();
+    if (typeof renderRag === "function") renderRag(currentRagStep);
+    currentLang = lang;
+  }
+
+  let currentLang = "pt";
+
+  document.querySelectorAll(".lang-btn").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      document.querySelectorAll(".lang-btn").forEach(function(b) { b.classList.remove("active"); });
+      btn.classList.add("active");
+      applyLanguage(btn.dataset.lang);
+    });
+  });
+
+  // ================================================================
+  // DEMO 1 — Chunking slider
+  // ================================================================
+  const CHUNK_TEXT_PT = "Mercado Livre contrata Engenheiro(a) de Software Backend Sênior para o time de pagamentos. Modelo 100% remoto, com encontros trimestriais presenciais em São Paulo. Faixa salarial: R$ 18.000 a R$ 22.000 mensais, além de stock options e benefícios padrão da empresa. Requisitos: experiência com sistemas distribuídos, Python ou Go, e familiaridade com AWS. Diferenciais: experiência prévia com fintech ou meios de pagamento, inglês fluente, e conhecimento em event-driven architecture.";
+  const CHUNK_TEXT_EN = "Mercado Livre is hiring a Senior Backend Software Engineer for the payments team. 100% remote with quarterly in-person meetings in São Paulo. Salary range: R$ 18,000 to R$ 22,000 per month, plus stock options and standard company benefits. Requirements: experience with distributed systems, Python or Go, and familiarity with AWS. Nice-to-have: prior fintech or payments experience, fluent English, and knowledge of event-driven architecture.";
+
+  function renderChunks() {
+    const size = parseInt(document.getElementById("chunk-slider").value, 10);
+    document.getElementById("chunk-size-val").textContent = size;
+    const text = currentLang === "pt" ? CHUNK_TEXT_PT : CHUNK_TEXT_EN;
+    const chunks = [];
+    let i = 0;
+    while (i < text.length) {
+      chunks.push(text.slice(i, i + size));
+      i += size;
+    }
+    const display = document.getElementById("chunk-display");
+    display.innerHTML = chunks.map(function(c, idx) {
+      return '<span class="chunk-piece chunk-p-' + (idx % 8) + '">' + escapeHtml(c) + '</span>';
+    }).join("");
+    document.getElementById("chunk-stat-n").textContent = chunks.length;
+    const avgTokens = Math.round(size / 4); // rough approximation: ~4 chars/token
+    document.getElementById("chunk-stat-avg").textContent = "~" + avgTokens;
+    // Relative cost: more chunks = more embeddings = more storage + more vector search time
+    let cost;
+    if (chunks.length <= 3) cost = "baixo";
+    else if (chunks.length <= 6) cost = "médio";
+    else cost = "alto";
+    if (currentLang === "en") {
+      cost = { "baixo": "low", "médio": "medium", "alto": "high" }[cost];
+    }
+    document.getElementById("chunk-stat-cost").textContent = cost;
+  }
+  document.getElementById("chunk-slider").addEventListener("input", renderChunks);
+
+  // ================================================================
+  // DEMO 2 — Query transformations
+  // ================================================================
+  function renderQt() {
+    const q = document.getElementById("qt-input").value.trim();
+    const host = document.getElementById("qt-output");
+    if (!q) { host.innerHTML = ""; return; }
+
+    const isPt = currentLang === "pt";
+
+    // Expansion: add synonyms and related terms
+    let expansion;
+    if (/demiss/i.test(q) || /saí/i.test(q) || /desliga/i.test(q)) {
+      expansion = isPt
+        ? ["pedido de demissão", "turnover voluntário", "churn de funcionários", "saída de colaboradores"]
+        : ["resignation", "voluntary turnover", "employee churn", "staff departures"];
+    } else if (/salári|remuner/i.test(q)) {
+      expansion = isPt
+        ? ["faixa salarial", "remuneração", "compensação total", "benefícios e salário"]
+        : ["salary range", "compensation", "total comp", "benefits and pay"];
+    } else {
+      expansion = isPt
+        ? [q, q + " (causas)", q + " (contexto)", q + " (exemplos)"]
+        : [q, q + " (causes)", q + " (context)", q + " (examples)"];
+    }
+
+    // HyDE: generate a hypothetical answer passage
+    let hyde;
+    if (/demiss/i.test(q) || /saí/i.test(q)) {
+      hyde = isPt
+        ? "Os principais motivos de saída de engenheiros em empresas de tecnologia brasileiras incluem defasagem salarial em relação ao mercado, falta de plano de carreira claro, sobrecarga de trabalho e oportunidades remotas em empresas internacionais com salários em dólar."
+        : "The main reasons engineers leave Brazilian tech companies include salary lag relative to the market, lack of a clear career path, burnout, and remote opportunities at international companies paying in dollars.";
+    } else if (/salári/i.test(q)) {
+      hyde = isPt
+        ? "As faixas salariais para engenheiros de software no Brasil variam significativamente por nível de senioridade e região, com médias de mercado publicadas anualmente por consultorias como Robert Half e pesquisas do setor."
+        : "Software engineering salary ranges in Brazil vary significantly by seniority and region, with market averages published annually by firms like Robert Half and industry surveys.";
+    } else {
+      hyde = isPt
+        ? "Uma resposta completa para esta pergunta envolve múltiplos fatores organizacionais, dados internos da empresa e benchmarks externos de mercado."
+        : "A complete answer to this question involves multiple organizational factors, internal company data, and external market benchmarks.";
+    }
+
+    // Decomposition: break into sub-questions
+    let decomp;
+    if (/demiss/i.test(q) || /saí/i.test(q)) {
+      decomp = isPt
+        ? ["Qual é nossa taxa de turnover atual?", "Quais os motivos declarados em entrevistas de desligamento?", "Como nossa faixa salarial compara ao mercado?", "Que empresas estão contratando nossos engenheiros?"]
+        : ["What is our current turnover rate?", "What reasons are given in exit interviews?", "How does our salary range compare to the market?", "Which companies are hiring our engineers?"];
+    } else if (/salári/i.test(q)) {
+      decomp = isPt
+        ? ["Qual nossa faixa salarial atual por cargo?", "Qual o benchmark de mercado por cargo?", "Qual a diferença percentual?", "Que cargos estão mais defasados?"]
+        : ["What is our current salary range per role?", "What is the market benchmark per role?", "What is the percentage gap?", "Which roles lag the most?"];
+    } else {
+      decomp = isPt
+        ? ["Subpergunta 1 sobre " + q.toLowerCase().slice(0, 40), "Subpergunta 2 sobre contexto", "Subpergunta 3 sobre dados"]
+        : ["Sub-question 1 about " + q.toLowerCase().slice(0, 40), "Sub-question 2 about context", "Sub-question 3 about data"];
+    }
+
+    const labels = isPt
+      ? { exp: "Expansão", hyde: "HyDE (resposta hipotética)", dec: "Decomposição" }
+      : { exp: "Expansion", hyde: "HyDE (hypothetical answer)", dec: "Decomposition" };
+
+    host.innerHTML =
+      '<div class="qt-item"><div class="qt-item-label">' + labels.exp + '</div><ul class="qt-item-list">' +
+        expansion.map(function(e) { return '<li>' + escapeHtml(e) + '</li>'; }).join("") + '</ul></div>' +
+      '<div class="qt-item"><div class="qt-item-label">' + labels.hyde + '</div><ul class="qt-item-list"><li>' + escapeHtml(hyde) + '</li></ul></div>' +
+      '<div class="qt-item"><div class="qt-item-label">' + labels.dec + '</div><ul class="qt-item-list">' +
+        decomp.map(function(d) { return '<li>' + escapeHtml(d) + '</li>'; }).join("") + '</ul></div>';
+  }
+  document.getElementById("qt-input").addEventListener("input", renderQt);
+
+  // ================================================================
+  // DEMO 3 — RAG pipeline walkthrough
+  // ================================================================
+  const RAG_STEPS_PT = [
+    {
+      label: "Query recebida",
+      content: "Pergunta do usuário:\n  \"Compare nossa faixa salarial de engenharia com o mercado\n  brasileiro e identifique cargos onde estamos defasados.\"\n\nStatus: query bruta, sem tratamento ainda."
+    },
+    {
+      label: "Recuperação (top-20)",
+      content: "Recupera 20 chunks mais similares do índice híbrido\n(BM25 + embeddings densos, fusão RRF):\n\n  #1  Política salarial interna, v3.2 (score 0.87)\n  #2  Benchmark Robert Half 2026 (score 0.82)\n  #3  Tabela de cargos e níveis (score 0.79)\n  #4  Pesquisa Salarial Pagar.me 2025 (score 0.74)\n  ...\n  #20 Relatório de desligamentos Q3 (score 0.31)"
+    },
+    {
+      label: "Rerank com cross-encoder",
+      content: "Reranker lê cada chunk em par com a query e ajusta:\n\n  #1  Política salarial interna, v3.2 (score 0.94)\n  #2  Tabela de cargos e níveis (score 0.91)\n  #3  Benchmark Robert Half 2026 (score 0.88)\n  #4  Pesquisa Salarial Pagar.me 2025 (score 0.72)\n  #5  Relatório interno de RH Q4 (score 0.54)\n  ...\n  (top-5 selecionados para o contexto)"
+    },
+    {
+      label: "Montagem do contexto",
+      content: "System: Você é um analista de RH.\nUse apenas os trechos abaixo para responder.\n\n--- [DOC 1] Política salarial interna ---\nBackend Pleno: R$ 11k–14k. Backend Sênior: R$ 16k–20k.\nTech Lead: R$ 22k–28k.\n\n--- [DOC 2] Tabela de cargos ---\n(estrutura de níveis e progressão)\n\n--- [DOC 3] Benchmark Robert Half 2026 ---\nBackend Pleno (Brasil): mediana R$ 13k.\nBackend Sênior (Brasil): mediana R$ 19k.\n\nUsuário: Compare nossa faixa salarial..."
+    },
+    {
+      label: "Geração da resposta",
+      content: "Resposta do LLM:\n\n\"Com base nos dados disponíveis, identifiquei defasagem em\n2 cargos:\n\n• Backend Pleno: mediana interna R$ 12,5k vs mediana de\n  mercado R$ 13k (defasagem leve, ~4%).\n\n• Backend Sênior: mediana interna R$ 18k vs mediana de\n  mercado R$ 19k (defasagem moderada, ~5%).\n\nTech Lead está alinhado ou acima do mercado.\n\n[citações: DOC 1, DOC 3]\"\n\nNota: a comparação numérica só é confiável porque os\nchunks contêm as faixas exatas. Se exigissem cálculo\nmédio ponderado, o LLM provavelmente erraria."
+    }
+  ];
+  const RAG_STEPS_EN = [
+    {
+      label: "Query received",
+      content: "User question:\n  \"Compare our engineering salary range with the\n  Brazilian market and identify roles where we lag.\"\n\nStatus: raw query, not yet processed."
+    },
+    {
+      label: "Retrieval (top-20)",
+      content: "Fetches the 20 most similar chunks from the hybrid\nindex (BM25 + dense embeddings, RRF fusion):\n\n  #1  Internal salary policy, v3.2 (score 0.87)\n  #2  Robert Half Benchmark 2026 (score 0.82)\n  #3  Role and level table (score 0.79)\n  #4  Pagar.me Salary Survey 2025 (score 0.74)\n  ...\n  #20 Q3 attrition report (score 0.31)"
+    },
+    {
+      label: "Rerank with cross-encoder",
+      content: "Reranker reads each chunk paired with the query and reorders:\n\n  #1  Internal salary policy, v3.2 (score 0.94)\n  #2  Role and level table (score 0.91)\n  #3  Robert Half Benchmark 2026 (score 0.88)\n  #4  Pagar.me Salary Survey 2025 (score 0.72)\n  #5  Internal HR report Q4 (score 0.54)\n  ...\n  (top-5 selected for the context)"
+    },
+    {
+      label: "Context assembly",
+      content: "System: You are an HR analyst.\nUse only the passages below to answer.\n\n--- [DOC 1] Internal salary policy ---\nBackend Mid: R$ 11k–14k. Backend Senior: R$ 16k–20k.\nTech Lead: R$ 22k–28k.\n\n--- [DOC 2] Role table ---\n(level structure and progression)\n\n--- [DOC 3] Robert Half Benchmark 2026 ---\nBackend Mid (Brazil): median R$ 13k.\nBackend Senior (Brazil): median R$ 19k.\n\nUser: Compare our salary range..."
+    },
+    {
+      label: "Response generation",
+      content: "LLM response:\n\n\"Based on the available data, I found salary gaps in\n2 roles:\n\n• Backend Mid: internal median R$ 12.5k vs market\n  median R$ 13k (slight gap, ~4%).\n\n• Backend Senior: internal median R$ 18k vs market\n  median R$ 19k (moderate gap, ~5%).\n\nTech Lead is aligned or above market.\n\n[citations: DOC 1, DOC 3]\"\n\nNote: the numeric comparison is reliable only because\nthe chunks contain the exact ranges. If they required\na weighted average calculation, the LLM would likely\nerr."
+    }
+  ];
+
+  let currentRagStep = 0;
+  function renderRag(stepIdx) {
+    currentRagStep = stepIdx;
+    const steps = currentLang === "pt" ? RAG_STEPS_PT : RAG_STEPS_EN;
+    document.getElementById("rag-display-label").textContent = steps[stepIdx].label;
+    document.getElementById("rag-display-content").textContent = steps[stepIdx].content;
+    document.querySelectorAll(".rag-step").forEach(function(b, i) {
+      b.classList.toggle("active", i === stepIdx);
+    });
+  }
+  document.querySelectorAll(".rag-step").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      renderRag(parseInt(btn.dataset.step, 10));
+    });
+  });
+
+  // ================================================================
+  // DEMO 4 — ReAct loop
+  // ================================================================
+  const REACT_TURNS_PT = [
+    { status: "thought", label: "Thought", text: "Preciso de duas informações: (1) o salário médio de backend sênior no Brasil e (2) o que nossa empresa paga. Vou começar pelo benchmark externo." },
+    { status: "action", label: "Action", text: "web_search(\"salário backend sênior Brasil 2026 mediana\")" },
+    { status: "observation", label: "Observation", text: "3 resultados encontrados. Robert Half: R$ 18k–22k. Pagar.me Survey: mediana R$ 19k. Glassdoor BR: R$ 17.5k." },
+    { status: "thought", label: "Thought", text: "Tenho um benchmark razoável (~R$ 19k). Agora preciso dos salários internos. Vou consultar o banco de RH." },
+    { status: "action", label: "Action", text: "sql_query(\"SELECT AVG(salary) FROM employees WHERE role='Backend Sr'\")" },
+    { status: "observation", label: "Observation", text: "AVG(salary) = 17850.00 (n=12 funcionários)" },
+    { status: "thought", label: "Thought", text: "Pagamos R$ 17.850 em média; o mercado está em ~R$ 19k. Defasagem de cerca de 6%. Tenho o suficiente para responder." },
+    { status: "answer", label: "Answer", text: "Nossa média para Backend Sênior é R$ 17.850, cerca de 6% abaixo da mediana de mercado brasileira (~R$ 19.000). Fontes: Robert Half, Pagar.me Survey, nossa base interna." }
+  ];
+  const REACT_TURNS_EN = [
+    { status: "thought", label: "Thought", text: "I need two pieces of info: (1) the average senior backend salary in Brazil and (2) what our company pays. Let me start with the external benchmark." },
+    { status: "action", label: "Action", text: "web_search(\"senior backend salary Brazil 2026 median\")" },
+    { status: "observation", label: "Observation", text: "3 results found. Robert Half: R$ 18k–22k. Pagar.me Survey: median R$ 19k. Glassdoor BR: R$ 17.5k." },
+    { status: "thought", label: "Thought", text: "I have a reasonable benchmark (~R$ 19k). Now I need internal salaries. I'll query the HR database." },
+    { status: "action", label: "Action", text: "sql_query(\"SELECT AVG(salary) FROM employees WHERE role='Backend Sr'\")" },
+    { status: "observation", label: "Observation", text: "AVG(salary) = 17850.00 (n=12 employees)" },
+    { status: "thought", label: "Thought", text: "We pay R$ 17,850 on average; the market is at ~R$ 19k. A gap of about 6%. I have enough to answer." },
+    { status: "answer", label: "Answer", text: "Our average for Backend Senior is R$ 17,850, roughly 6% below the Brazilian market median (~R$ 19,000). Sources: Robert Half, Pagar.me Survey, our internal database." }
+  ];
+
+  document.getElementById("react-run").addEventListener("click", function() {
+    const turns = currentLang === "pt" ? REACT_TURNS_PT : REACT_TURNS_EN;
+    const host = document.getElementById("react-turns");
+    host.innerHTML = "";
+    turns.forEach(function(turn, i) {
+      const el = document.createElement("div");
+      el.className = "react-turn";
+      const numLabel = currentLang === "pt" ? "Turno" : "Turn";
+      el.innerHTML =
+        '<div class="react-turn-header">' +
+          '<div class="react-turn-num">' + numLabel + ' ' + (i + 1) + '</div>' +
+          '<div class="react-turn-status ' + turn.status + '">' + turn.label + '</div>' +
+        '</div>' +
+        '<div class="react-line ' + turn.status + '"><span class="lbl">' + turn.label + ':</span>' + escapeHtml(turn.text) + '</div>';
+      host.appendChild(el);
+      setTimeout(function() { el.classList.add("visible"); }, i * 650);
+    });
+  });
+  document.getElementById("react-reset").addEventListener("click", function() {
+    document.getElementById("react-turns").innerHTML = "";
+  });
+
+  // ================================================================
+  // DEMO 5 — Decomposition tree
+  // ================================================================
+  const TREE_NODES_PT = [
+    { type: "root", text: "Q: Compare nossa faixa salarial com o mercado e aponte cargos defasados" },
+    { type: "sub", text: "Subquery 1: Quais são nossos salários internos por cargo?" },
+    { type: "tool", text: "sql_query(\"SELECT role, AVG(salary) FROM employees GROUP BY role\")" },
+    { type: "result", text: "→ 8 cargos, médias de R$ 8k a R$ 28k" },
+    { type: "sub", text: "Subquery 2: Quais são os benchmarks de mercado para esses cargos?" },
+    { type: "tool", text: "web_search(\"benchmark salarial Brasil 2026 [cargo]\") × 8" },
+    { type: "result", text: "→ medianas de mercado coletadas de 3 fontes (Robert Half, Pagar.me, Glassdoor)" },
+    { type: "sub", text: "Subquery 3: Qual a defasagem percentual por cargo?" },
+    { type: "tool", text: "code_execution(\"pandas: calcular gap% = (interno - mercado) / mercado\")" },
+    { type: "result", text: "→ 2 cargos com defasagem > 5%: Backend Sênior (-6%), Data Eng (-8%)" },
+    { type: "sub", text: "Síntese: combinar resultados e redigir resposta executiva" }
+  ];
+  const TREE_NODES_EN = [
+    { type: "root", text: "Q: Compare our salary range with the market and flag lagging roles" },
+    { type: "sub", text: "Sub-query 1: What are our internal salaries per role?" },
+    { type: "tool", text: "sql_query(\"SELECT role, AVG(salary) FROM employees GROUP BY role\")" },
+    { type: "result", text: "→ 8 roles, averages from R$ 8k to R$ 28k" },
+    { type: "sub", text: "Sub-query 2: What are the market benchmarks for those roles?" },
+    { type: "tool", text: "web_search(\"Brazil salary benchmark 2026 [role]\") × 8" },
+    { type: "result", text: "→ market medians collected from 3 sources (Robert Half, Pagar.me, Glassdoor)" },
+    { type: "sub", text: "Sub-query 3: What is the percentage gap per role?" },
+    { type: "tool", text: "code_execution(\"pandas: compute gap% = (internal - market) / market\")" },
+    { type: "result", text: "→ 2 roles with gap > 5%: Backend Senior (-6%), Data Eng (-8%)" },
+    { type: "sub", text: "Synthesis: combine results and draft the executive answer" }
+  ];
+
+  document.getElementById("tree-run").addEventListener("click", function() {
+    const nodes = currentLang === "pt" ? TREE_NODES_PT : TREE_NODES_EN;
+    const host = document.getElementById("tree-display");
+    host.innerHTML = "";
+    nodes.forEach(function(n, i) {
+      const el = document.createElement("div");
+      if (n.type === "root") {
+        el.className = "root";
+        el.textContent = n.text;
+      } else {
+        el.className = "branch";
+        if (n.type === "sub") el.innerHTML = '<span class="sub">' + escapeHtml(n.text) + '</span>';
+        else if (n.type === "tool") el.innerHTML = '<span class="tool">' + escapeHtml(n.text) + '</span>';
+        else if (n.type === "result") el.innerHTML = '<span class="result">' + escapeHtml(n.text) + '</span>';
+      }
+      host.appendChild(el);
+      setTimeout(function() { el.classList.add("visible"); }, i * 320);
+    });
+  });
+
+  // ================================================================
+  // DEMO 6 — Decision matrix
+  // ================================================================
+  const matrixAnswers = [null, null, null];
+
+  function evaluateMatrix() {
+    if (matrixAnswers.some(function(a) { return a === null; })) return;
+
+    const isPt = currentLang === "pt";
+    let tech, rationale;
+
+    // Logic:
+    // q1=1 (single search) and q2=1 (just docs) → pure semantic search
+    // q1=1 and q2=2 → simple RAG
+    // q1=2 (combines sources) and q3=1 (no external tools) → advanced RAG
+    // q1=2 and q3=2 (external tools needed) → agentic search
+
+    if (matrixAnswers[0] === 1 && matrixAnswers[1] === 1) {
+      tech = isPt ? "Busca semântica pura" : "Pure semantic search";
+      rationale = isPt
+        ? "A pergunta é simples e o usuário só quer os documentos. Não há motivo para adicionar um LLM ao pipeline. Custo e latência não se justificam."
+        : "The question is simple and the user only wants documents. No reason to add an LLM to the pipeline. Cost and latency aren't justified.";
+    } else if (matrixAnswers[0] === 1 && matrixAnswers[1] === 2) {
+      tech = isPt ? "RAG simples" : "Simple RAG";
+      rationale = isPt
+        ? "Pergunta direta + resposta redigida é o caso clássico de RAG. Busca, monta contexto, gera resposta. Sem loops."
+        : "A direct question plus a written answer is the textbook RAG case. Retrieve, assemble context, generate. No loops.";
+    } else if (matrixAnswers[0] === 2 && matrixAnswers[2] === 1) {
+      tech = isPt ? "RAG avançado (multi-query + rerank)" : "Advanced RAG (multi-query + rerank)";
+      rationale = isPt
+        ? "A pergunta é complexa mas as respostas estão nos documentos. Use decomposição de query, recuperação por subquery, rerank pesado. Evite agente: você ganha complexidade sem ganhar capacidade."
+        : "The question is complex but the answers are in the documents. Use query decomposition, per-subquery retrieval, aggressive reranking. Skip the agent: you'd add complexity without adding capability.";
+    } else {
+      tech = isPt ? "Agentic search" : "Agentic search";
+      rationale = isPt
+        ? "Pergunta complexa + ferramentas externas essenciais = agente. Mas defina orçamento máximo de passos, logs verbosos, e um fallback humano para custos altos. Não saia daqui sem esses três."
+        : "Complex question + essential external tools = agent. But set a max step budget, verbose logs, and a human fallback for high-cost cases. Don't ship without those three.";
+    }
+
+    document.getElementById("matrix-tech").textContent = tech;
+    document.getElementById("matrix-rationale").textContent = rationale;
+    document.getElementById("matrix-result").classList.add("visible");
+  }
+
+  document.querySelectorAll(".matrix-opt").forEach(function(btn) {
+    btn.addEventListener("click", function() {
+      const q = parseInt(btn.dataset.q, 10);
+      const val = parseInt(btn.dataset.val, 10);
+      matrixAnswers[q] = val;
+      // Deselect siblings in the same question
+      document.querySelectorAll('.matrix-opt[data-q="' + q + '"]').forEach(function(b) {
+        b.classList.remove("selected");
+      });
+      btn.classList.add("selected");
+      evaluateMatrix();
+    });
+  });
+
+  // ================================================================
+  // UTIL
+  // ================================================================
+  function escapeHtml(s) {
+    return s.replace(/[&<>"']/g, function(c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  // ================================================================
+  // Initialize
+  // ================================================================
+  applyLanguage("pt");
+  renderChunks();
+  renderQt();
+  renderRag(0);
+})();
+</script>
+</body>
+</html>
